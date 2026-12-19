@@ -512,21 +512,56 @@ class _HomeState extends State<Home> {
           ),
         ],
       ),
-      body: _buildBody(),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _selectedTab,
-        onDestinationSelected: _selectTab,
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.explore_outlined), selectedIcon: Icon(Icons.explore), label: 'Explore'),
-          NavigationDestination(icon: Icon(Icons.favorite_border), selectedIcon: Icon(Icons.favorite), label: 'Favorites'),
-        ],
-      ),
+      body: MediaQuery.sizeOf(context).width >= 840
+          ? Row(
+              children: [
+                NavigationRail(
+                  backgroundColor: const Color(0xFF111827),
+                  selectedIndex: _selectedTab,
+                  onDestinationSelected: _selectTab,
+                  labelType: NavigationRailLabelType.all,
+                  destinations: const [
+                    NavigationRailDestination(
+                      icon: Icon(Icons.explore_outlined),
+                      selectedIcon: Icon(Icons.explore),
+                      label: Text('Explore'),
+                    ),
+                    NavigationRailDestination(
+                      icon: Icon(Icons.favorite_border),
+                      selectedIcon: Icon(Icons.favorite),
+                      label: Text('Favorites'),
+                    ),
+                    NavigationRailDestination(
+                      icon: Icon(Icons.playlist_add_rounded),
+                      selectedIcon: Icon(Icons.playlist_add_check_rounded),
+                      label: Text('Playlists'),
+                    ),
+                  ],
+                ),
+                const VerticalDivider(width: 1),
+                Expanded(child: FocusTraversalGroup(child: _buildBody())),
+              ],
+            )
+          : _buildBody(),
+      bottomNavigationBar: MediaQuery.sizeOf(context).width >= 840
+          ? null
+          : NavigationBar(
+              selectedIndex: _selectedTab,
+              onDestinationSelected: _selectTab,
+              destinations: const [
+                NavigationDestination(icon: Icon(Icons.explore_outlined), selectedIcon: Icon(Icons.explore), label: 'Explore'),
+                NavigationDestination(icon: Icon(Icons.favorite_border), selectedIcon: Icon(Icons.favorite), label: 'Favorites'),
+                NavigationDestination(icon: Icon(Icons.playlist_add_rounded), selectedIcon: Icon(Icons.playlist_add_check_rounded), label: 'Playlists'),
+              ],
+            ),
     );
   }
 
   Widget _buildBody() {
-    if (_loadingSources) return const Center(child: CircularProgressIndicator());
-    if (_loadError != null && _sources.isEmpty) {
+    if (_loadingSources && _selectedTab == 0) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (_loadError != null && _sources.isEmpty && _selectedTab == 0) {
       return _emptyState(
         icon: Icons.wifi_off_rounded,
         title: 'You seem to be offline',
@@ -541,9 +576,120 @@ class _HomeState extends State<Home> {
         },
       );
     }
-    if (_selectedTab == 1) return _buildChannelPage(_favorites, 'Your favorites', 'The channels you have saved');
-    if (_selectedSource != null) return _buildChannelPage(_channels, _selectedSource!.name, _channels.length.toString() + ' channels', showBack: true);
+    if (_selectedSource != null) {
+      return _buildChannelPage(
+        _channels,
+        _displaySourceName(_selectedSource!),
+        _channels.length.toString() + ' channels',
+        showBack: true,
+      );
+    }
+    if (_selectedTab == 1) {
+      return _buildChannelPage(_favorites, 'Your favorites', 'The channels you have saved');
+    }
+    if (_selectedTab == 2) return _buildCustomPlaylistsPage();
     return _buildExplorePage();
+  }
+
+  String _displaySourceName(StreamSource source) {
+    if (source.name.trim().toLowerCase() == 'indian tv') return 'Live TV';
+    return source.name;
+  }
+
+  Widget _buildCustomPlaylistsPage() {
+    final isTv = MediaQuery.sizeOf(context).width >= 840;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(isTv ? 32 : 20, 18, isTv ? 32 : 20, 22),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'My playlists',
+                      style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Add an M3U URL or import a playlist file from your device.',
+                      style: TextStyle(color: Colors.white.withOpacity(0.55), fontSize: 12),
+                    ),
+                  ],
+                ),
+              ),
+              FilledButton.icon(
+                onPressed: _showAddPlaylistDialog,
+                icon: const Icon(Icons.add_rounded),
+                label: const Text('Add playlist'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 18),
+          Expanded(
+            child: _customPlaylists.isEmpty
+                ? _emptyState(
+                    icon: Icons.playlist_add_rounded,
+                    title: 'No custom playlists yet',
+                    message: 'Add a playlist URL or select a local .m3u or .m3u8 file to get started.',
+                    action: 'Add playlist',
+                    onAction: _showAddPlaylistDialog,
+                  )
+                : ListView.separated(
+                    itemCount: _customPlaylists.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: 8),
+                    itemBuilder: (context, index) {
+                      final source = _customPlaylists[index];
+                      final isLocal = source.localPath != null;
+                      final subtitle = isLocal
+                          ? 'Local M3U file'
+                          : (Uri.tryParse(source.streamUrl)?.host ?? 'M3U URL');
+                      return Card(
+                        clipBehavior: Clip.antiAlias,
+                        child: ListTile(
+                          autofocus: index == 0,
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                          leading: Container(
+                            width: 46,
+                            height: 46,
+                            decoration: BoxDecoration(
+                              color: _accent.withOpacity(0.12),
+                              borderRadius: BorderRadius.circular(13),
+                            ),
+                            child: Icon(
+                              isLocal ? Icons.folder_rounded : Icons.link_rounded,
+                              color: _accent,
+                            ),
+                          ),
+                          title: Text(
+                            source.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                          subtitle: Text(
+                            subtitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(color: Colors.white.withOpacity(0.5), fontSize: 11),
+                          ),
+                          trailing: IconButton(
+                            tooltip: 'Remove playlist',
+                            onPressed: () => _removeCustomPlaylist(source),
+                            icon: const Icon(Icons.delete_outline_rounded, color: Colors.white54),
+                          ),
+                          onTap: () => _loadChannels(source),
+                        ),
+                      );
+                    },
+                  ),
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _buildExplorePage() {
@@ -639,12 +785,15 @@ class _HomeState extends State<Home> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('YOUR SCREEN. YOUR INDIA.', style: TextStyle(color: Color(0xFF75E6C9), fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1.6)),
-                const SizedBox(height: 10),
-                Text('A world of live TV,\\nin one place.', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800, height: 1.12)),
-                const SizedBox(height: 9),
-                Text('Browse channels and start streaming.', style: TextStyle(color: Colors.white.withOpacity(0.65), fontSize: 13)),
-              ],
+                const Text('LIGHTWEIGHT IPTV PLAYER', style: TextStyle(color: Color(0xFF75E6C9), fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1.6)),
+                const SizedBox(height: 12),
+                Text(
+                  'Stream your M3U playlist or the built-in playlist for free',
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    height: 1.2,
+                  ),
+                ),              ],
             ),
           ),
           const SizedBox(width: 12),
@@ -692,7 +841,7 @@ class _HomeState extends State<Home> {
               ),
               Row(
                 children: [
-                  Expanded(child: Text(source.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14))),
+                  Expanded(child: Text(_displaySourceName(source), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14))),
                   const Icon(Icons.arrow_forward_rounded, color: Colors.white54, size: 17),
                 ],
               ),
