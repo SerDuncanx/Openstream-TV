@@ -479,28 +479,12 @@ class _HomeState extends State<Home> {
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 20,
-        title: Row(
-          children: [
-            Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: _accent.withOpacity(0.14),
-                borderRadius: BorderRadius.circular(11),
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(11),
-                child: Image.asset(
-                  'assets/images/openstream_tv_logo.png',
-                  width: 36,
-                  height: 36,
-                  fit: BoxFit.cover,
-                ),
-              ),
-            ),
-            const SizedBox(width: 11),
-            const Text('OPENSTREAM TV', style: TextStyle(fontWeight: FontWeight.w800, letterSpacing: 1.2)),
-          ],
+        title: Image.asset(
+          'assets/images/openstream_tv_header.png',
+          width: 220,
+          height: 52,
+          fit: BoxFit.contain,
+          alignment: Alignment.centerLeft,
         ),
         actions: [
           Container(
