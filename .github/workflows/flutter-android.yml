@@ -5,6 +5,7 @@ on:
     branches:
       - master
       - "redesign/**"
+      - "feature/**"
       - "release/**"
   pull_request:
   workflow_dispatch:
@@ -43,7 +44,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: india-tv-neo-release-apk
+          name: openstream-tv-release-apk
           path: build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
 
@@ -52,9 +53,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "v2.2.0-neo.1" \
-            "build/app/outputs/flutter-apk/app-release.apk#India-TV-Neo.apk" \
+          VERSION="$(sed -n 's/^version: *//p' pubspec.yaml | head -n 1)"
+          APP_VERSION="${VERSION%%+*}"
+          TAG="v${APP_VERSION}"
+          gh release create "$TAG" \
+            "build/app/outputs/flutter-apk/app-release.apk#Openstream-TV.apk" \
             --repo "$GITHUB_REPOSITORY" \
-            --title "India TV Neo v2.2.0-neo.1" \
+            --title "Openstream TV ${APP_VERSION}" \
             --prerelease \
-            --notes "First India TV Neo redesign preview. Built from the redesign branch with Flutter 3.29.3. This is a pre-release; please test on your Android device before relying on it."
+            --notes "Openstream TV preview release with custom M3U playlists and Android TV / Fire TV navigation. Built with Flutter 3.29.3. Test playback and remote navigation on your target devices before wider distribution."

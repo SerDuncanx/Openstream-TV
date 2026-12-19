@@ -40,41 +40,51 @@ class ChannelsProvider with ChangeNotifier {
   }
 
   Future<List<Channel>> fetchM3UFile(String sourceUrl) async {
+    final uri = Uri.tryParse(sourceUrl);
+    if (uri == null || (uri.scheme != 'http' && uri.scheme != 'https')) {
+      throw FormatException('Enter a valid HTTP or HTTPS playlist URL.');
+    }
+
+    final response = await http.get(uri);
+    if (response.statusCode != 200) {
+      throw Exception('Failed to load M3U file (' + response.statusCode.toString() + ')');
+    }
+    return parseM3UText(response.body);
+  }
+
+  List<Channel> parseM3UText(String fileText) {
     channels.clear();
     filteredChannels.clear();
 
-    final response = await http.get(Uri.parse(sourceUrl));
-    if (response.statusCode == 200) {
-      String fileText = response.body;
-      List<String> lines = fileText.split('\n');
+    final normalized = fileText.replaceFirst('\uFEFF', '');
+    final lines = normalized.split(RegExp(r'\r?\n'));
 
-      String? name;
-      String logoUrl = getDefaultLogoUrl();
-      String? streamUrl;
+    String? name;
+    var logoUrl = getDefaultLogoUrl();
 
-      for (String line in lines) {
-        if (line.startsWith('#EXTINF:')) {
-          name = extractChannelName(line);
-          logoUrl = extractLogoUrl(line) ?? getDefaultLogoUrl();
-        } else if (line.isNotEmpty && !line.startsWith('#')) {
-          streamUrl = line.trim();
-          if (name != null) {
-            channels.add(Channel(
-              name: name,
-              logoUrl: logoUrl,
-              streamUrl: streamUrl,
-            ));
-          }
-          name = null;
-          logoUrl = getDefaultLogoUrl();
-          streamUrl = null;
+    for (final rawLine in lines) {
+      final line = rawLine.trim();
+      if (line.isEmpty) continue;
+
+      if (line.startsWith('#EXTINF:')) {
+        name = extractChannelName(line);
+        logoUrl = extractLogoUrl(line) ?? getDefaultLogoUrl();
+      } else if (!line.startsWith('#') && name != null) {
+        final uri = Uri.tryParse(line);
+        if (uri != null && (uri.scheme == 'http' || uri.scheme == 'https')) {
+          channels.add(Channel(
+            name: name,
+            logoUrl: logoUrl,
+            streamUrl: line,
+          ));
         }
+        name = null;
+        logoUrl = getDefaultLogoUrl();
       }
-      filteredChannels = List.from(channels);
-      return channels;
-    } else {
-      throw Exception('Failed to load M3U file');
     }
+
+    filteredChannels = List.from(channels);
+    return List<Channel>.from(channels);
   }
 
   String getDefaultLogoUrl() {
@@ -82,18 +92,16 @@ class ChannelsProvider with ChangeNotifier {
   }
 
   String? extractChannelName(String line) {
-    List<String> parts = line.split(',');
-    return parts.last.trim();
+    final commaIndex = line.indexOf(',');
+    if (commaIndex < 0 || commaIndex == line.length - 1) return null;
+    return line.substring(commaIndex + 1).trim();
   }
 
   String? extractLogoUrl(String line) {
-    List<String> parts = line.split('"');
-    if (parts.length > 1 && isValidUrl(parts[1])) {
-      return parts[1];
-    } else if (parts.length > 5 && isValidUrl(parts[5])) {
-      return parts[5];
-    }
-    return null;
+    final match = RegExp(r'tvg-logo="([^"]+)"', caseSensitive: false)
+        .firstMatch(line);
+    final logo = match?.group(1);
+    return logo != null && isValidUrl(logo) ? logo : null;
   }
 
   bool isValidUrl(String url) {

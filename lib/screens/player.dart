@@ -1,5 +1,6 @@
 import 'package:chewie/chewie.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:video_player/video_player.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
@@ -109,6 +110,29 @@ class _PlayerState extends State<Player> {
     super.dispose();
   }
 
+  KeyEventResult _handleTvRemoteKey(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent) return KeyEventResult.ignored;
+
+    final key = event.logicalKey;
+    final isPlayPause = key == LogicalKeyboardKey.mediaPlayPause;
+    final isSelect = key == LogicalKeyboardKey.select ||
+        key == LogicalKeyboardKey.enter;
+
+    if (isPlayPause || isSelect) {
+      final controller = _videoController;
+      if (controller == null || !controller.value.isInitialized) {
+        return KeyEventResult.ignored;
+      }
+      if (controller.value.isPlaying) {
+        controller.pause();
+      } else {
+        controller.play();
+      }
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
   Widget _buildVideo() {
     if (_loading) {
       return const Center(
@@ -176,7 +200,10 @@ class _PlayerState extends State<Player> {
   @override
   Widget build(BuildContext context) {
     final landscape = MediaQuery.orientationOf(context) == Orientation.landscape;
-    return Scaffold(
+    return Focus(
+      autofocus: true,
+      onKeyEvent: _handleTvRemoteKey,
+      child: Scaffold(
       backgroundColor: Colors.black,
       appBar: AppBar(
         backgroundColor: Colors.black,
@@ -197,6 +224,7 @@ class _PlayerState extends State<Player> {
                 ],
               ),
             ),
+      ),
     );
   }
 }
