@@ -56,9 +56,11 @@ jobs:
           VERSION="$(sed -n 's/^version: *//p' pubspec.yaml | head -n 1)"
           APP_VERSION="${VERSION%%+*}"
           TAG="v${APP_VERSION}"
-          gh release create "$TAG" \
-            "build/app/outputs/flutter-apk/app-release.apk#Openstream-TV.apk" \
-            --repo "$GITHUB_REPOSITORY" \
-            --title "Openstream TV ${APP_VERSION}" \
-            --latest \
-            --notes "Openstream TV 2.2.0 stable release. Includes the supplied Openstream TV brand mark in the app header and Android launcher, custom M3U/M3U8 playlists, built-in Live TV, favorites, recent channels, and Android TV / Fire TV launcher and remote-navigation support. Built with Flutter 3.29.3. Only add playlists and streams you are authorized to access."
+          APK="build/app/outputs/flutter-apk/app-release.apk#Openstream-TV.apk"
+          RELEASE_NOTES="Openstream TV ${APP_VERSION} stable release. Uses the supplied Openstream TV logo in the in-app header, Android launcher, and Android TV / Fire TV banner. Includes built-in Live TV, custom M3U/M3U8 URL and local-file playlists, favorites, recently watched channels, and remote-friendly TV navigation. Built with Flutter 3.29.3. Only add playlists and streams you are authorized to access."
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK" --repo "$GITHUB_REPOSITORY" --clobber
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "Openstream TV ${APP_VERSION}" --notes "$RELEASE_NOTES"
+          else
+            gh release create "$TAG" "$APK" --repo "$GITHUB_REPOSITORY" --title "Openstream TV ${APP_VERSION}" --latest --notes "$RELEASE_NOTES"
+          fi
