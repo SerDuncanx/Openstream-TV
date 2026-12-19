@@ -9,7 +9,7 @@
         android:icon="@mipmap/openstream_launcher"
         android:roundIcon="@mipmap/openstream_launcher"
         android:usesCleartextTraffic="true"
-        android:banner="@drawable/tv_banner"
+        android:banner="@drawable/openstream_tv_banner"
         >
         <activity
             android:name=".MainActivity"
