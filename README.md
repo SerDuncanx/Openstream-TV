@@ -29,12 +29,6 @@ flutter build apk --release
 
 The APK is generated at `build/app/outputs/flutter-apk/app-release.apk`.
 
-## TV compatibility notes
-
-The Android manifest declares Leanback as optional and touch input as not required, and exposes the app through the Leanback launcher category. The wide-screen UI uses a navigation rail and supports D-pad focus movement; the player handles remote play/pause and select input.
-
-Fire TV is Android-based but differs from Android TV in some system services and app-store requirements. Test the APK on the target Android TV / Fire TV hardware before distributing it through either store. Fire TV Appstore device compatibility also requires selecting supported Fire TV devices in the Amazon developer console.
-
 ## Playlist sources and disclaimer
 
 This app is an M3U player. It does not host or provide media content. Built-in and custom stream URLs are supplied by third parties. Only add playlists and streams you are authorized to access; availability, licensing, and content rights remain the responsibility of the source provider.
