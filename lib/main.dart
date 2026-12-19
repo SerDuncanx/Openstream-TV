@@ -22,7 +22,7 @@ class M3UPlayer extends StatelessWidget {
     );
 
     return MaterialApp(
-      title: 'India TV',
+      title: 'Openstream TV',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,
