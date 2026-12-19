@@ -6,7 +6,8 @@
     <application
         android:label="Openstream TV"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher"
+        android:icon="@mipmap/openstream_launcher"
+        android:roundIcon="@mipmap/openstream_launcher"
         android:usesCleartextTraffic="true"
         android:banner="@drawable/tv_banner"
         >
