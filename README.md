@@ -5,6 +5,8 @@
 Stable release: `2.2.1`.
 
 A lightweight Flutter IPTV player for Android phones, Android TV, and Fire TV. Openstream TV does not host, upload, or distribute video content: it plays M3U playlists and the built-in playlist sources configured by the app.
+## Download
+https://github.com/SerDuncanx/Openstream-TV/releases/download/v2.2.1/app-release.apk
 
 ## Features
 
