@@ -1,36 +1,46 @@
-# India TV Neo
+# Openstream TV
 
-A refreshed Flutter interface for the open-source Indian IPTV app. India TV Neo remains an M3U streaming player: it does not host, upload, or distribute video content. Streams are loaded from the third-party playlist sources configured in `data/streams.csv`.
+A lightweight Flutter IPTV player for Android phones, Android TV, and Fire TV. Openstream TV does not host, upload, or distribute video content: it plays M3U playlists and the built-in playlist sources configured by the app.
 
 ## Features
 
-- Browse the existing M3U playlist catalogue.
-- Search channels within a loaded playlist.
-- Play live streams with the existing Chewie and Flutter `video_player` stack.
-- Full-screen playback, mute and playback controls supported by the player.
-- Save favorite channels locally on the device.
-- Reopen recently watched channels.
-- Dark Material 3 interface with responsive layouts for mobile and larger screens.
-- Loading, offline, and playback-error states with retry actions.
+- Browse the built-in live TV and sports playlist catalogue.
+- Add custom M3U/M3U8 playlists by HTTP(S) URL.
+- Import local `.m3u` and `.m3u8` files; imported files are copied into app-private storage for later use.
+- Search channels, save favorites, and reopen recently watched channels.
+- Play live streams through the existing Chewie and Flutter `video_player` stack.
+- Landscape/full-screen playback, loading/error/retry states, and remote play/pause handling.
+- TV layout with D-pad focus navigation and a Leanback launcher entry point.
+- Android TV and Fire TV compatible manifest declarations and TV launcher banner.
 
 ## Build
 
-Install the Flutter SDK and Android toolchain, then run:
+The project is pinned to Flutter 3.29.3 for its current Android Gradle configuration.
 
 ```sh
 flutter pub get
-flutter analyze
+flutter analyze --no-fatal-infos
 flutter build apk --release
 ```
 
-The release APK is generated at `build/app/outputs/flutter-apk/app-release.apk`.
+The APK is generated at `build/app/outputs/flutter-apk/app-release.apk`.
 
-## Stream sources and disclaimer
+## TV compatibility notes
 
-This app is a simple M3U streaming player. It does not host or provide media content. Streams come from third-party sources and their availability and rights are controlled by those providers. Use only streams you are authorized to access.
+The Android manifest declares Leanback as optional and touch input as not required, and exposes the app through the Leanback launcher category. The wide-screen UI uses a navigation rail and supports D-pad focus movement; the player handles remote play/pause and select input.
 
-The default channel catalogue is maintained externally by [iptv-org/iptv](https://github.com/iptv-org/iptv) and referenced through `data/streams.csv`.
+Fire TV is Android-based but differs from Android TV in some system services and app-store requirements. Test the APK on the target Android TV / Fire TV hardware before distributing it through either store. Fire TV Appstore device compatibility also requires selecting supported Fire TV devices in the Amazon developer console.
 
-## Upstream project
+## Playlist sources and disclaimer
 
-This repository is a fork of [kananinirav/Indian-IPTV-App](https://github.com/kananinirav/Indian-IPTV-App). The original stream catalogue, provider, channel models, and Android project structure are retained, while the application UI and player experience have been refreshed.
+This app is an M3U player. It does not host or provide media content. Built-in and custom stream URLs are supplied by third parties. Only add playlists and streams you are authorized to access; availability, licensing, and content rights remain the responsibility of the source provider.
+
+The built-in playlist catalogue is maintained externally and referenced through `data/streams.csv`.
+
+## Inspiration
+
+The TV-first layout takes inspiration from StreamVault's documented focus on remote-friendly D-pad navigation, large-screen browsing, and URL/local M3U playlist workflows. Openstream TV keeps its existing Flutter codebase and playback architecture rather than copying StreamVault's Kotlin implementation.
+
+## Upstream
+
+This repository began as a fork of [kananinirav/Indian-IPTV-App](https://github.com/kananinirav/Indian-IPTV-App). The original channel catalogue, playlist models, and streaming flow are retained and extended.
