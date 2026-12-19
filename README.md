@@ -41,10 +41,6 @@ This app is an M3U player. It does not host or provide media content. Built-in a
 
 The built-in playlist catalogue is maintained externally and referenced through `data/streams.csv`.
 
-## Inspiration
-
-The TV-first layout takes inspiration from StreamVault's documented focus on remote-friendly D-pad navigation, large-screen browsing, and URL/local M3U playlist workflows. Openstream TV keeps its existing Flutter codebase and playback architecture rather than copying StreamVault's Kotlin implementation.
-
 ## Upstream
 
 This repository began as a fork of [kananinirav/Indian-IPTV-App](https://github.com/kananinirav/Indian-IPTV-App). The original channel catalogue, playlist models, and streaming flow are retained and extended.
