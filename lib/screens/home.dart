@@ -1,6 +1,9 @@
 import 'dart:convert';
+import 'dart:io';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../model/channel.dart';
@@ -18,6 +21,7 @@ class Home extends StatefulWidget {
 class _HomeState extends State<Home> {
   static const _favoritesKey = 'india_tv_favorites_v1';
   static const _recentKey = 'india_tv_recent_v1';
+  static const _customPlaylistsKey = 'openstream_tv_custom_playlists_v1';
   static const _accent = Color(0xFF46D7B2);
 
   final ChannelsProvider _provider = ChannelsProvider();
@@ -28,6 +32,7 @@ class _HomeState extends State<Home> {
   List<Channel> _channels = [];
   List<Channel> _favorites = [];
   List<Channel> _recent = [];
+  List<StreamSource> _customPlaylists = [];
   StreamSource? _selectedSource;
   String _query = '';
   String? _loadError;
@@ -46,6 +51,9 @@ class _HomeState extends State<Home> {
       _preferences = await SharedPreferences.getInstance();
       _favorites = _decodeChannels(_preferences?.getString(_favoritesKey));
       _recent = _decodeChannels(_preferences?.getString(_recentKey));
+      _customPlaylists = _decodeCustomPlaylists(
+        _preferences?.getString(_customPlaylistsKey),
+      );
     } catch (_) {
       // Playlist browsing and playback remain available without local storage.
     }
@@ -92,6 +100,298 @@ class _HomeState extends State<Home> {
     }).toList());
   }
 
+  List<StreamSource> _decodeCustomPlaylists(String? raw) {
+    if (raw == null || raw.isEmpty) return [];
+    try {
+      final values = jsonDecode(raw) as List<dynamic>;
+      return values.map((value) {
+        final item = value as Map<String, dynamic>;
+        return StreamSource(
+          name: item['name'] as String? ?? 'My playlist',
+          streamUrl: item['streamUrl'] as String? ?? '',
+          localPath: item['localPath'] as String?,
+          isCustom: true,
+        );
+      }).where((source) =>
+          source.streamUrl.isNotEmpty || source.localPath != null).toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  String _encodeCustomPlaylists(List<StreamSource> playlists) {
+    return jsonEncode(playlists.map((source) => {
+      'name': source.name,
+      'streamUrl': source.streamUrl,
+      'localPath': source.localPath,
+    }).toList());
+  }
+
+  Future<void> _saveCustomPlaylist(StreamSource source) async {
+    final prefs = _preferences ?? await SharedPreferences.getInstance();
+    _preferences = prefs;
+    final duplicate = _customPlaylists.any((item) =>
+        (source.streamUrl.isNotEmpty && item.streamUrl == source.streamUrl) ||
+        (source.localPath != null && item.localPath == source.localPath));
+    if (duplicate) {
+      throw Exception('This playlist has already been added.');
+    }
+    setState(() => _customPlaylists.insert(0, source));
+    await prefs.setString(
+      _customPlaylistsKey,
+      _encodeCustomPlaylists(_customPlaylists),
+    );
+  }
+
+  Future<String> _storePlaylistFile(String name, List<int> bytes) async {
+    final appDirectory = await getApplicationDocumentsDirectory();
+    final playlistDirectory = Directory('${appDirectory.path}/playlists');
+    await playlistDirectory.create(recursive: true);
+    final safeName = name.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
+    final savedName = safeName.isEmpty ? 'playlist.m3u' : safeName;
+    final file = File(
+      '${playlistDirectory.path}/${DateTime.now().millisecondsSinceEpoch}_${savedName}',
+    );
+    await file.writeAsBytes(bytes, flush: true);
+    return file.path;
+  }
+
+  Future<void> _showAddPlaylistDialog() async {
+    final nameController = TextEditingController();
+    final urlController = TextEditingController();
+    PlatformFile? selectedFile;
+    bool saving = false;
+    String? errorMessage;
+
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Add a playlist'),
+          content: SizedBox(
+            width: 460,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Stream your own M3U or M3U8 playlist from a URL or a local file.',
+                    style: TextStyle(color: Colors.white70, height: 1.4),
+                  ),
+                  const SizedBox(height: 18),
+                  TextField(
+                    controller: nameController,
+                    textCapitalization: TextCapitalization.words,
+                    decoration: const InputDecoration(
+                      labelText: 'Playlist name (optional)',
+                      prefixIcon: Icon(Icons.label_outline_rounded),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: urlController,
+                    keyboardType: TextInputType.url,
+                    decoration: const InputDecoration(
+                      labelText: 'M3U playlist URL',
+                      hintText: 'https://example.com/playlist.m3u',
+                      prefixIcon: Icon(Icons.link_rounded),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      const Expanded(child: Divider()),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        child: Text(
+                          'OR',
+                          style: TextStyle(color: Colors.white.withOpacity(0.5), fontSize: 11),
+                        ),
+                      ),
+                      const Expanded(child: Divider()),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      onPressed: saving ? null : () async {
+                        try {
+                          final result = await FilePicker.platform.pickFiles(
+                            type: FileType.custom,
+                            allowedExtensions: ['m3u', 'm3u8'],
+                            allowMultiple: false,
+                            withData: true,
+                          );
+                          if (result != null && result.files.isNotEmpty) {
+                            setDialogState(() {
+                              selectedFile = result.files.single;
+                              errorMessage = null;
+                            });
+                          }
+                        } catch (_) {
+                          setDialogState(() {
+                            errorMessage = 'The file picker could not open. You can still add a playlist using its URL.';
+                          });
+                        }
+                      },
+                      icon: const Icon(Icons.folder_open_rounded),
+                      label: Text(
+                        selectedFile == null
+                            ? 'Choose a local .m3u file'
+                            : selectedFile!.name,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ),
+                  if (selectedFile != null) ...[
+                    const SizedBox(height: 6),
+                    TextButton.icon(
+                      onPressed: saving ? null : () => setDialogState(() => selectedFile = null),
+                      icon: const Icon(Icons.close_rounded, size: 16),
+                      label: const Text('Remove selected file'),
+                    ),
+                  ],
+                  if (errorMessage != null) ...[
+                    const SizedBox(height: 10),
+                    Text(
+                      errorMessage!,
+                      style: const TextStyle(color: Color(0xFFFF8B9A), fontSize: 12),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: saving ? null : () => Navigator.pop(dialogContext),
+              child: const Text('Cancel'),
+            ),
+            FilledButton.icon(
+              onPressed: saving ? null : () async {
+                setDialogState(() {
+                  saving = true;
+                  errorMessage = null;
+                });
+                try {
+                  if (selectedFile != null) {
+                    final picked = selectedFile!;
+                    final bytes = picked.bytes ??
+                        (picked.path != null
+                            ? await File(picked.path!).readAsBytes()
+                            : null);
+                    if (bytes == null || bytes.isEmpty) {
+                      throw FormatException('The selected file could not be read.');
+                    }
+                    final text = utf8.decode(bytes, allowMalformed: true);
+                    final channels = _provider.parseM3UText(text);
+                    if (channels.isEmpty) {
+                      throw FormatException('No playable channels were found in this M3U file.');
+                    }
+                    final name = nameController.text.trim().isEmpty
+                        ? picked.name
+                        : nameController.text.trim();
+                    final savedPath = await _storePlaylistFile(picked.name, bytes);
+                    await _saveCustomPlaylist(StreamSource(
+                      name: name,
+                      streamUrl: '',
+                      localPath: savedPath,
+                      isCustom: true,
+                    ));
+                    if (!mounted) return;
+                    Navigator.pop(dialogContext);
+                    _showMessage('Added ' + name + ' with ' + channels.length.toString() + ' channels.');
+                  } else {
+                    final url = urlController.text.trim();
+                    final uri = Uri.tryParse(url);
+                    if (uri == null ||
+                        (uri.scheme != 'http' && uri.scheme != 'https') ||
+                        uri.host.isEmpty) {
+                      throw FormatException('Enter a valid HTTP or HTTPS playlist URL, or choose a local file.');
+                    }
+                    final channels = await _provider.fetchM3UFile(url);
+                    if (channels.isEmpty) {
+                      throw FormatException('No playable channels were found at this URL.');
+                    }
+                    final name = nameController.text.trim().isEmpty
+                        ? (uri.pathSegments.isNotEmpty ? uri.pathSegments.last : 'My playlist')
+                        : nameController.text.trim();
+                    await _saveCustomPlaylist(StreamSource(
+                      name: name,
+                      streamUrl: url,
+                      isCustom: true,
+                    ));
+                    if (!mounted) return;
+                    Navigator.pop(dialogContext);
+                    _showMessage('Added ' + name + ' with ' + channels.length.toString() + ' channels.');
+                  }
+                } catch (error) {
+                  setDialogState(() {
+                    saving = false;
+                    errorMessage = error.toString().replaceFirst('Exception: ', '');
+                  });
+                }
+              },
+              icon: saving
+                  ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Icon(Icons.add_rounded),
+              label: Text(saving ? 'Adding...' : 'Add playlist'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    nameController.dispose();
+    urlController.dispose();
+  }
+
+  Future<void> _removeCustomPlaylist(StreamSource source) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Remove playlist?'),
+        content: Text('Remove "' + source.name + '" from Openstream TV?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Remove'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    if (source.localPath != null) {
+      try {
+        final file = File(source.localPath!);
+        if (await file.exists()) await file.delete();
+      } catch (_) {
+        // Removing the saved entry should still work if its local file is missing.
+      }
+    }
+
+    setState(() {
+      _customPlaylists.removeWhere((item) =>
+          item.localPath == source.localPath &&
+          item.streamUrl == source.streamUrl);
+      if (_selectedSource == source) {
+        _selectedSource = null;
+        _channels = [];
+      }
+    });
+    await _preferences?.setString(
+      _customPlaylistsKey,
+      _encodeCustomPlaylists(_customPlaylists),
+    );
+  }
+
   Future<void> _loadChannels(StreamSource source) async {
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
@@ -103,7 +403,9 @@ class _HomeState extends State<Home> {
     });
 
     try {
-      final result = await _provider.fetchM3UFile(source.streamUrl);
+      final result = source.localPath != null
+          ? _provider.parseM3UText(await File(source.localPath!).readAsString())
+          : await _provider.fetchM3UFile(source.streamUrl);
       if (!mounted) return;
       setState(() {
         _channels = result;
@@ -189,7 +491,7 @@ class _HomeState extends State<Home> {
               child: const Icon(Icons.live_tv_rounded, color: _accent, size: 21),
             ),
             const SizedBox(width: 11),
-            const Text('INDIA TV', style: TextStyle(fontWeight: FontWeight.w800, letterSpacing: 1.2)),
+            const Text('OPENSTREAM TV', style: TextStyle(fontWeight: FontWeight.w800, letterSpacing: 1.2)),
           ],
         ),
         actions: [
