@@ -488,7 +488,15 @@ class _HomeState extends State<Home> {
                 color: _accent.withOpacity(0.14),
                 borderRadius: BorderRadius.circular(11),
               ),
-              child: const Icon(Icons.live_tv_rounded, color: _accent, size: 21),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(11),
+                child: Image.asset(
+                  'assets/images/openstream_tv_logo.png',
+                  width: 36,
+                  height: 36,
+                  fit: BoxFit.cover,
+                ),
+              ),
             ),
             const SizedBox(width: 11),
             const Text('OPENSTREAM TV', style: TextStyle(fontWeight: FontWeight.w800, letterSpacing: 1.2)),
