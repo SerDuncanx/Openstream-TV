@@ -1,8 +1,8 @@
 # Openstream TV
 
-![Openstream TV app icon](assets/images/openstream_tv_logo.png)
+![Openstream TV](assets/images/openstream_tv_header.png)
 
-Preview version: `2.2.0-neo.3`.
+Stable release: `2.2.0`.
 
 A lightweight Flutter IPTV player for Android phones, Android TV, and Fire TV. Openstream TV does not host, upload, or distribute video content: it plays M3U playlists and the built-in playlist sources configured by the app.
 
@@ -15,7 +15,7 @@ A lightweight Flutter IPTV player for Android phones, Android TV, and Fire TV. O
 - Play live streams through the existing Chewie and Flutter `video_player` stack.
 - Landscape/full-screen playback, loading/error/retry states, and remote play/pause handling.
 - TV layout with D-pad focus navigation and a Leanback launcher entry point.
-- Android TV and Fire TV compatible manifest declarations and TV launcher banner.
+- Android TV and Fire TV compatible manifest declarations and supplied Openstream TV TV launcher banner.
 
 ## Build
 
