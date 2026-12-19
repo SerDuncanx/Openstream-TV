@@ -39,7 +39,7 @@ Fire TV is Android-based but differs from Android TV in some system services and
 
 This app is an M3U player. It does not host or provide media content. Built-in and custom stream URLs are supplied by third parties. Only add playlists and streams you are authorized to access; availability, licensing, and content rights remain the responsibility of the source provider.
 
-The built-in playlist catalogue is maintained externally and referenced through `data/streams.csv`.
+The built-in playlist catalogue is maintained externally and referenced through `https://iptv-org.github.io/iptv/index.m3u`.
 
 ## Upstream
 
